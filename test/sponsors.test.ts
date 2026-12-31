@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { buildApiInfo, renderApiInfoHtml } from '../src/api-info.ts'
 import { analyzePlacement, boundary } from '../src/sponsor-schedule.ts'
 import { sponsorSection } from '../src/sponsors.ts'
 
@@ -10,7 +11,7 @@ it('includes the entire Shanghai end date but stops at an explicit end time', ()
   expect(boundary(null)).toBeNaN()
 })
 
-it('embeds a standalone schedule parser in the homepage', () => {
+it('embeds a standalone schedule parser in the upstream sponsor section', () => {
   const source = sponsorSection.split('const boundary = ')[1].split('function shuffle')[0]
   const parse = new Function('return ' + source)()
   expect(parse('2026-12-30', true)).toBe(boundary('2026-12-31'))
@@ -48,4 +49,16 @@ it('rejects overlapping pinned sponsors but permits same-instant handover', () =
   expect(analyzePlacement(bookings, 'pinned').conflicts).toEqual([])
   bookings[1].start = 9
   expect(analyzePlacement(bookings, 'pinned').conflicts).toEqual([{ start: 9, end: 10, ids: ['a', 'b'] }])
+})
+
+it('preserves the self-hosted fork homepage without upstream sponsor UI or fetch script', () => {
+  const html = renderApiInfoHtml(buildApiInfo(), 'https://self-hosted.example')
+  expect(html).toContain('/skill.md')
+  expect(html).toContain('quick-start-prompt')
+  expect(html).not.toContain('sponsor.viki.moe')
+  expect(html).not.toContain('loadSponsors')
+  expect(html).not.toContain('sponsor-pinned')
+  expect(html).not.toContain('sponsor-banner')
+  expect(html).not.toContain('sponsor-list')
+  expect(html).not.toContain('支持 60s 运营')
 })

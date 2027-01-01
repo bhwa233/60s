@@ -1,21 +1,33 @@
-import { Application } from '@oak/oak/application'
+import { Hono } from 'hono'
+import { cors } from 'hono/cors'
 
-import { appRouter, rootRouter } from './router.ts'
+import { buildApiInfo, renderApiInfoHtml } from './api-info.ts'
+import { createV2App, v2Endpoints } from './v2/app.ts'
+import { createV3App, handleV3Error } from './v3/app.ts'
+import { selectMediaType } from './v3/lib/negotiate.ts'
 
-import { cors } from './middlewares/cors.ts'
-import { notFound } from './middlewares/not-found.ts'
-import { favicon } from './middlewares/favicon.ts'
-import { debug } from './middlewares/debug.ts'
-import { blacklist } from './middlewares/blacklist.ts'
-import { encoding } from './middlewares/encoding.ts'
-import { handleGlobalError } from './middlewares/handle-global-error.ts'
+export function createApp(skillMd: string) {
+  const app = new Hono()
+  // Versioned routers handle their own CORS and OPTIONS responses.
+  app.route('/v3', createV3App())
+  app.route('/v2', createV2App())
 
-export const app = new Application()
+  app.use('*', cors({ allowMethods: ['GET', 'HEAD', 'POST', 'OPTIONS'], exposeHeaders: ['*'] }))
+  app.get('/endpoints', (c) => c.json(v2Endpoints))
+  app.get('/', (c) => {
+    const info = buildApiInfo()
+    const mediaType = selectMediaType(c.req.header('accept'), ['application/json', 'text/html'])
+    c.header('Vary', 'Accept')
+    return mediaType === 'text/html'
+      ? c.html(renderApiInfoHtml(info, new URL(c.req.url).origin))
+      : c.json({ ...info, endpoints: v2Endpoints })
+  })
+  app.get('/health', (c) => c.text('ok'))
+  app.get('/favicon.ico', (c) => c.redirect('https://image.viki.moe/share/60s.png'))
+  app.get('/skill.md', (c) => c.body(skillMd, 200, { 'Content-Type': 'text/markdown; charset=utf-8' }))
 
-app.use(handleGlobalError())
-app.use(blacklist(), debug(), cors(), favicon(), encoding())
+  app.onError(handleV3Error())
+  app.notFound((c) => c.json({ error: { code: 'NOT_FOUND', message: '接口不存在' } }, 404))
 
-app.use(rootRouter.routes(), rootRouter.allowedMethods())
-app.use(appRouter.routes(), appRouter.allowedMethods())
-
-app.use(notFound())
+  return app
+}

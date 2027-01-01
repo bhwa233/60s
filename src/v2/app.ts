@@ -11,6 +11,8 @@ import { encoding } from './middlewares/encoding.ts'
 import { notFoundResponse } from './middlewares/not-found.ts'
 import { createV2Router, v2Routes } from './routes.ts'
 
+export const v2Endpoints = v2Routes.map(({ path }) => `/v2${path}`)
+
 // v2 is a deprecated compatibility layer only. All legacy behavior lives under src/v2.
 export function createV2App(): Hono<AppEnv> {
   const app = new Hono<AppEnv>()
@@ -21,10 +23,8 @@ export function createV2App(): Hono<AppEnv> {
   app.use(cors())
   app.use(encoding())
 
-  const versionInfo = buildVersionInfo(
-    'v2',
-    v2Routes.map(({ path }) => `/v2${path}`),
-  )
+  const versionInfo = buildVersionInfo('v2', v2Endpoints)
+  app.options('/', (c) => c.body(null, 204, { Allow: 'HEAD, GET' }))
 
   app.get('/', (c) =>
     c.json({

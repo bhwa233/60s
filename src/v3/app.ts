@@ -57,7 +57,10 @@ export function createV3App() {
 
   app.use('*', requestId)
   app.use('*', timing)
-  app.use('*', cors({ origin: '*', allowMethods: ['*'], allowHeaders: ['*'], exposeHeaders: ['*'] }))
+  app.use(
+    '*',
+    cors({ allowMethods: ['GET', 'HEAD', 'POST', 'OPTIONS', 'PUT', 'PATCH', 'DELETE'], exposeHeaders: ['*'] }),
+  )
 
   registerRoutes(app)
 
